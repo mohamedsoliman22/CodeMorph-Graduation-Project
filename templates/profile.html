@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile - CodeMorph Diagram Processor</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; }
+        .profile-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem 0;
+            margin-bottom: 2rem;
+        }
+        .profile-avatar {
+            width: 100px; height: 100px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 3rem; margin: 0 auto 1rem;
+        }
+        .stats-card {
+            background: white; border-radius: 15px; padding: 1.5rem;
+            text-align: center; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            border: none; transition: transform 0.3s ease;
+        }
+        .stats-card:hover { transform: translateY(-5px); }
+        .stats-number { font-size: 2.5rem; font-weight: bold; color: #667eea; }
+        .stats-label { color: #6c757d; font-size: 0.9rem; text-transform: uppercase; }
+        .profile-section {
+            background: white; border-radius: 15px; padding: 2rem;
+            margin-bottom: 2rem; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('index') }}">
+                <i class="bi bi-diagram-3"></i> CodeMorph Diagram Processor
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a href="{{ url_for('index') }}" class="btn btn-outline-light btn-sm me-2">
+                    <i class="bi bi-house"></i> Dashboard
+                </a>
+                <a href="{{ url_for('logout') }}" class="btn btn-outline-light btn-sm">
+                    <i class="bi bi-box-arrow-right"></i> Logout
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="profile-header">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col-md-3 text-center">
+                    <div class="profile-avatar">
+                        <i class="bi bi-person-fill"></i>
+                    </div>
+                </div>
+                <div class="col-md-9">
+                    <h2>{{ profile_data.username }}</h2>
+                    <p><i class="bi bi-envelope"></i> {{ profile_data.email }}</p>
+                    <p><i class="bi bi-calendar-plus"></i> Member since {{ profile_data.created_at[:10] if profile_data.created_at else 'Unknown' }}</p>
+                    {% if profile_data.last_login %}
+                    <p><i class="bi bi-clock"></i> Last login: {{ profile_data.last_login[:19] }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <div class="row mb-4">
+            <div class="col-md-3 mb-3">
+                <div class="stats-card">
+                    <div class="stats-number">{{ profile_data.diagrams_processed or 0 }}</div>
+                    <div class="stats-label">Diagrams Processed</div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="stats-card">
+                    <div class="stats-number">{{ profile_data.total_detections or 0 }}</div>
+                    <div class="stats-label">Total Detections</div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="stats-card">
+                    <div class="stats-number">{{ profile_data.monthly_activity or 0 }}</div>
+                    <div class="stats-label">Monthly Activity</div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="stats-card">
+                    <div class="stats-number">{{ profile_data.recent_activity|length or 0 }}</div>
+                    <div class="stats-label">Recent Actions</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-8">
+                <div class="profile-section">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5>My Projects</h5>
+                        <button class="btn btn-outline-primary btn-sm" onclick="refreshProjects()">
+                            <i class="bi bi-arrow-clockwise"></i> Refresh
+                        </button>
+                    </div>
+                    
+                    <div id="projectsList">
+                        <div class="text-center text-muted py-5" id="loadingProjects">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="mt-2">Loading projects...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="profile-section">
+                    <h5>Quick Actions</h5>
+                    <div class="d-grid gap-2">
+                        <a href="{{ url_for('index') }}" class="btn btn-outline-primary">
+                            <i class="bi bi-cloud-upload"></i> Start New Project
+                        </a>
+                        <button class="btn btn-outline-secondary" onclick="refreshProjects()">
+                            <i class="bi bi-arrow-clockwise"></i> Refresh Projects
+                        </button>
+                        <button class="btn btn-outline-success" onclick="exportAllProjects()">
+                            <i class="bi bi-archive"></i> Export All Projects
+                        </button>
+                        <a href="{{ url_for('logout') }}" class="btn btn-outline-danger">
+                            <i class="bi bi-box-arrow-right"></i> Sign Out
+                        </a>
+                    </div>
+                </div>
+
+                <div class="profile-section">
+                    <h5>Settings</h5>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-warning" data-bs-toggle="modal" data-bs-target="#changePasswordModal">
+                            <i class="bi bi-lock"></i> Change Password
+                        </button>
+                    </div>
+                </div>
+
+                <div class="profile-section">
+                    <h5>Tips & Info</h5>
+                    <div class="alert alert-info">
+                        <i class="bi bi-lightbulb"></i>
+                        <strong>Pro Tip:</strong> Upload clear, high-quality images for better UML detection results!
+                    </div>
+                    <div class="alert alert-success">
+                        <i class="bi bi-bookmark"></i>
+                        <strong>Projects:</strong> Your work is automatically saved. Resume any project anytime!
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Change Password Modal -->
+    <div class="modal fade" id="changePasswordModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Change Password</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form method="POST" action="{{ url_for('change_password') }}">
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="current_password" class="form-label">Current Password</label>
+                            <input type="password" class="form-control" id="current_password" name="current_password" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="new_password" class="form-label">New Password</label>
+                            <input type="password" class="form-control" id="new_password" name="new_password" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="confirm_password" class="form-label">Confirm New Password</label>
+                            <input type="password" class="form-control" id="confirm_password" name="confirm_password" required>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Update Password</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Project management functionality
+        async function loadProjects() {
+            try {
+                const response = await fetch('/api/projects');
+                const data = await response.json();
+                
+                if (data.success) {
+                    displayProjects(data.projects);
+                } else {
+                    showError('Failed to load projects: ' + data.error);
+                }
+            } catch (error) {
+                showError('Failed to load projects: ' + error.message);
+            }
+        }
+        
+        function displayProjects(projects) {
+            const projectsList = document.getElementById('projectsList');
+            
+            if (projects.length === 0) {
+                projectsList.innerHTML = `
+                    <div class="text-center text-muted py-5">
+                        <i class="bi bi-folder" style="font-size: 3rem;"></i>
+                        <h6>No projects yet</h6>
+                        <p>Start your first UML project!</p>
+                        <a href="/" class="btn btn-primary">
+                            <i class="bi bi-plus-circle"></i> Create Project
+                        </a>
+                    </div>
+                `;
+                return;
+            }
+            
+            const projectsHtml = projects.map(project => `
+                <div class="card mb-3 project-card" data-project-id="${project.id}">
+                    <div class="card-body">
+                        <div class="row align-items-center">
+                            <div class="col-md-8">
+                                <h6 class="card-title mb-1">${project.project_name}</h6>
+                                <small class="text-muted">
+                                    <i class="bi bi-calendar"></i> ${formatDate(project.created_at)} 
+                                    | <i class="bi bi-clock"></i> ${formatDate(project.last_modified)}
+                                </small>
+                                <div class="mt-2">
+                                    <div class="progress" style="height: 8px;">
+                                        <div class="progress-bar bg-${getProgressColor(project.progress_percentage)}" 
+                                             style="width: ${project.progress_percentage}%"></div>
+                                    </div>
+                                    <small class="text-muted">${project.progress_percentage}% Complete</small>
+                                </div>
+                                <div class="mt-2">
+                                    ${getProjectSteps(project)}
+                                </div>
+                            </div>
+                            <div class="col-md-4 text-end">
+                                <span class="badge bg-${getStatusColor(project.status)} mb-2">${formatStatus(project.status)}</span>
+                                <div class="btn-group-vertical w-100">
+                                    <button class="btn btn-primary btn-sm" onclick="resumeProject(${project.id})">
+                                        <i class="bi bi-play-circle"></i> Resume
+                                    </button>
+                                    <button class="btn btn-success btn-sm" onclick="exportProject(${project.id}, '${project.project_name}')">
+                                        <i class="bi bi-download"></i> Export
+                                    </button>
+                                    <button class="btn btn-outline-danger btn-sm" onclick="deleteProject(${project.id}, '${project.project_name}')">
+                                        <i class="bi bi-trash"></i> Delete
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            
+            projectsList.innerHTML = projectsHtml;
+        }
+        
+        function getProjectSteps(project) {
+            const steps = [
+                { key: 'text_detection_completed', label: 'Text Detection', icon: 'fonts' },
+                { key: 'shapes_detection_completed', label: 'Shapes Detection', icon: 'shapes' },
+                { key: 'uml_extraction_completed', label: 'UML Extraction', icon: 'robot' },
+                { key: 'plantuml_generated', label: 'PlantUML', icon: 'diagram-3' },
+                { key: 'code_generated', label: 'Code Generation', icon: 'code-slash' }
+            ];
+            
+            return steps.map(step => {
+                const completed = project[step.key];
+                const iconClass = completed ? 'text-success' : 'text-muted';
+                const icon = completed ? 'check-circle-fill' : step.icon;
+                return `<i class="bi bi-${icon} ${iconClass}" title="${step.label}"></i>`;
+            }).join(' ');
+        }
+        
+        function getProgressColor(percentage) {
+            if (percentage >= 80) return 'success';
+            if (percentage >= 50) return 'warning';
+            return 'info';
+        }
+        
+        function getStatusColor(status) {
+            const colors = {
+                'uploaded': 'secondary',
+                'processing': 'warning',
+                'extracted': 'info',
+                'plantuml_generated': 'primary',
+                'completed': 'success'
+            };
+            return colors[status] || 'secondary';
+        }
+        
+        function formatStatus(status) {
+            return status.replace('_', ' ').split(' ')
+                .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+                .join(' ');
+        }
+        
+        function formatDate(dateString) {
+            if (!dateString) return 'Unknown';
+            const date = new Date(dateString);
+            return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        }
+        
+        async function resumeProject(projectId) {
+            try {
+                const response = await fetch(`/api/projects/${projectId}/resume`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'}
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    // Store project data in session storage for the main page
+                    sessionStorage.setItem('resumeProject', JSON.stringify(data));
+                    // Redirect to main page
+                    window.location.href = '/';
+                } else {
+                    showError('Failed to resume project: ' + data.error);
+                }
+            } catch (error) {
+                showError('Failed to resume project: ' + error.message);
+            }
+        }
+        
+        async function deleteProject(projectId, projectName) {
+            if (!confirm(`Are you sure you want to delete "${projectName}"? This action cannot be undone.`)) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/projects/${projectId}`, {
+                    method: 'DELETE'
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showSuccess('Project deleted successfully');
+                    loadProjects(); // Reload the projects list
+                } else {
+                    showError('Failed to delete project: ' + data.message);
+                }
+            } catch (error) {
+                showError('Failed to delete project: ' + error.message);
+            }
+        }
+        
+        async function exportProject(projectId, projectName) {
+            try {
+                // Show loading state
+                showSuccess(`Preparing export for "${projectName}"...`);
+                
+                // Create a temporary link element for download
+                const link = document.createElement('a');
+                link.href = `/api/projects/${projectId}/export`;
+                link.download = `CodeMorph_Project_${projectId}_${new Date().toISOString().slice(0,10)}.zip`;
+                
+                // Trigger download
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                
+                // Update success message
+                setTimeout(() => {
+                    showSuccess(`Project "${projectName}" exported successfully! Check your downloads folder.`);
+                }, 1000);
+                
+                // Log the action
+                console.log(`Exported project ${projectId}: ${projectName}`);
+                
+            } catch (error) {
+                showError('Failed to export project: ' + error.message);
+                console.error('Export error:', error);
+            }
+        }
+        
+        async function exportAllProjects() {
+            try {
+                // Get current projects from the displayed list
+                const projectCards = document.querySelectorAll('.project-card');
+                
+                if (projectCards.length === 0) {
+                    showError('No projects to export');
+                    return;
+                }
+                
+                if (!confirm(`Are you sure you want to export all ${projectCards.length} projects as a single zip file?`)) {
+                    return;
+                }
+                
+                showSuccess(`Preparing bulk export of ${projectCards.length} projects...`);
+                
+                // Use the bulk export endpoint
+                const link = document.createElement('a');
+                link.href = '/api/projects/export-all';
+                link.download = `CodeMorph_All_Projects_${new Date().toISOString().slice(0,10)}.zip`;
+                
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                
+                // Update success message
+                setTimeout(() => {
+                    showSuccess(`All ${projectCards.length} projects exported successfully as a single zip file! Check your downloads folder.`);
+                }, 2000);
+                
+                console.log(`Bulk exported ${projectCards.length} projects`);
+                
+            } catch (error) {
+                showError('Failed to export all projects: ' + error.message);
+                console.error('Export all error:', error);
+            }
+        }
+        
+        function refreshProjects() {
+            document.getElementById('loadingProjects').style.display = 'block';
+            loadProjects();
+        }
+        
+        function showError(message) {
+            const alertHtml = `
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            document.querySelector('.container').insertAdjacentHTML('afterbegin', alertHtml);
+        }
+        
+        function showSuccess(message) {
+            const alertHtml = `
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            document.querySelector('.container').insertAdjacentHTML('afterbegin', alertHtml);
+        }
+        
+        // Load projects when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            loadProjects();
+        });
+    </script>
+</body>
+</html> 

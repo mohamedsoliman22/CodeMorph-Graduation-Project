@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - User Projects - CodeMorph</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .admin-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            margin: 2rem auto;
+            max-width: 1200px;
+        }
+        .admin-header {
+            background: linear-gradient(135deg, #dc3545 0%, #fd7e14 100%);
+            color: white;
+            border-radius: 15px 15px 0 0;
+            padding: 2rem;
+        }
+        .progress-step {
+            display: flex;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        .step-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 1rem;
+            font-size: 1.2rem;
+        }
+        .step-completed {
+            background-color: #28a745;
+            color: white;
+        }
+        .step-pending {
+            background-color: #6c757d;
+            color: white;
+        }
+        .project-card {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+            border: none;
+            transition: transform 0.2s ease;
+        }
+        .project-card:hover {
+            transform: translateY(-2px);
+        }
+        .progress-bar {
+            height: 8px;
+            border-radius: 4px;
+        }
+        .status-badge {
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        .project-image {
+            max-width: 100%;
+            max-height: 200px;
+            object-fit: contain;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="admin-container">
+            <!-- Header -->
+            <div class="admin-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h1 class="mb-0">
+                            <i class="bi bi-person-circle"></i> {{ target_user.username }}'s Projects
+                        </h1>
+                        <p class="mb-0 opacity-75">
+                            User ID: {{ target_user.id }} | Email: {{ target_user.email }}
+                        </p>
+                    </div>
+                    <div>
+                        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-light">
+                            <i class="bi bi-arrow-left"></i> Back to Admin
+                        </a>
+                        <a href="{{ url_for('admin_all_projects') }}" class="btn btn-outline-light">
+                            <i class="bi bi-folder"></i> All Projects
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Content -->
+            <div class="p-4">
+                <!-- Flash Messages -->
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <!-- Projects Statistics -->
+                <div class="row mb-4">
+                    <div class="col-md-3">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h3 class="text-primary">{{ projects|length }}</h3>
+                                <p class="text-muted mb-0">Total Projects</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h3 class="text-success">{{ projects|selectattr('status', 'equalto', 'completed')|list|length }}</h3>
+                                <p class="text-muted mb-0">Completed</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h3 class="text-warning">{{ projects|selectattr('status', 'equalto', 'in_progress')|list|length }}</h3>
+                                <p class="text-muted mb-0">In Progress</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h3 class="text-info">{{ projects|selectattr('status', 'equalto', 'pending')|list|length }}</h3>
+                                <p class="text-muted mb-0">Pending</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Projects List -->
+                {% if projects %}
+                    <div class="row">
+                        {% for project in projects %}
+                            <div class="col-md-6 col-lg-4">
+                                <div class="project-card">
+                                    <div class="d-flex justify-content-between align-items-start mb-3">
+                                        <h5 class="card-title mb-0">{{ project.project_name }}</h5>
+                                        <span class="status-badge 
+                                            {% if project.status == 'completed' %}bg-success text-white
+                                            {% elif project.status == 'in_progress' %}bg-warning text-dark
+                                            {% else %}bg-secondary text-white{% endif %}">
+                                            {{ project.status|title }}
+                                        </span>
+                                    </div>
+                                    
+                                    <p class="text-muted small mb-2">
+                                        <i class="bi bi-image me-1"></i>{{ project.image_filename }}
+                                    </p>
+                                    
+                                    <div class="mb-3">
+                                        <div class="d-flex justify-content-between small text-muted mb-1">
+                                            <span>Progress</span>
+                                            <span>{{ project.progress_percentage }}%</span>
+                                        </div>
+                                        <div class="progress">
+                                            <div class="progress-bar 
+                                                {% if project.progress_percentage == 100 %}bg-success
+                                                {% elif project.progress_percentage >= 50 %}bg-warning
+                                                {% else %}bg-info{% endif %}" 
+                                                style="width: {{ project.progress_percentage }}%"></div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="row small text-muted mb-3">
+                                        <div class="col-6">
+                                            <i class="bi bi-{{ 'check-circle-fill text-success' if project.text_detection_completed else 'circle' }} me-1"></i>Text Detection
+                                        </div>
+                                        <div class="col-6">
+                                            <i class="bi bi-{{ 'check-circle-fill text-success' if project.shapes_detection_completed else 'circle' }} me-1"></i>Shapes Detection
+                                        </div>
+                                        <div class="col-6">
+                                            <i class="bi bi-{{ 'check-circle-fill text-success' if project.uml_extraction_completed else 'circle' }} me-1"></i>UML Extraction
+                                        </div>
+                                        <div class="col-6">
+                                            <i class="bi bi-{{ 'check-circle-fill text-success' if project.plantuml_generated else 'circle' }} me-1"></i>PlantUML Generated
+                                        </div>
+                                        <div class="col-6">
+                                            <i class="bi bi-{{ 'check-circle-fill text-success' if project.code_generated else 'circle' }} me-1"></i>Code Generated
+                                        </div>
+                                        <div class="col-6">
+                                            <i class="bi bi-{{ 'check-circle-fill text-success' if project.solid_analysis_completed else 'circle' }} me-1"></i>SOLID Analysis
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="text-muted small mb-3">
+                                        <div><i class="bi bi-calendar me-1"></i>Created: {{ project.created_at }}</div>
+                                        <div><i class="bi bi-clock me-1"></i>Modified: {{ project.last_modified }}</div>
+                                        {% if project.code_language %}
+                                            <div><i class="bi bi-code me-1"></i>Language: {{ project.code_language }}</div>
+                                        {% endif %}
+                                    </div>
+                                    
+                                    <div class="d-flex gap-2">
+                                        <a href="{{ url_for('admin_view_project', project_id=project.id) }}" 
+                                           class="btn btn-outline-primary btn-sm flex-fill">
+                                            <i class="bi bi-eye me-1"></i>View Details
+                                        </a>
+                                        <a href="{{ url_for('admin_export_project', project_id=project.id) }}" 
+                                           class="btn btn-outline-success btn-sm">
+                                            <i class="bi bi-download"></i>
+                                        </a>
+                                        <button class="btn btn-outline-danger btn-sm delete-project-btn" 
+                                                data-project-id="{{ project.id }}" 
+                                                data-project-name="{{ project.project_name }}">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="bi bi-folder-x" style="font-size: 4rem; color: #dee2e6;"></i>
+                        <h4 class="text-muted mt-3">No Projects Found</h4>
+                        <p class="text-muted">This user hasn't created any projects yet.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div class="modal fade" id="deleteProjectModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Confirm Project Deletion</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Are you sure you want to delete the project "<span id="deleteProjectName"></span>"?</p>
+                    <div class="alert alert-danger">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        <strong>Warning:</strong> This action cannot be undone. All project data will be permanently deleted.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger" id="confirmDeleteProject">Delete Project</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let projectToDelete = null;
+
+        // Event delegation for delete buttons
+        document.addEventListener('click', function(e) {
+            if (e.target.closest('.delete-project-btn')) {
+                const button = e.target.closest('.delete-project-btn');
+                const projectId = button.getAttribute('data-project-id');
+                const projectName = button.getAttribute('data-project-name');
+                deleteProject(projectId, projectName);
+            }
+        });
+
+        function deleteProject(projectId, projectName) {
+            projectToDelete = projectId;
+            document.getElementById('deleteProjectName').textContent = projectName;
+            new bootstrap.Modal(document.getElementById('deleteProjectModal')).show();
+        }
+
+        document.getElementById('confirmDeleteProject').addEventListener('click', function() {
+            if (projectToDelete) {
+                fetch(`/admin/projects/${projectToDelete}/delete`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showToast('Project deleted successfully', 'success');
+                        setTimeout(() => {
+                            location.reload();
+                        }, 1000);
+                    } else {
+                        showToast(data.error || 'Failed to delete project', 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showToast('An error occurred while deleting the project', 'error');
+                });
+                
+                bootstrap.Modal.getInstance(document.getElementById('deleteProjectModal')).hide();
+            }
+        });
+
+        function showToast(message, type) {
+            const toast = document.createElement('div');
+            toast.className = `alert alert-${type === 'success' ? 'success' : 'danger'} position-fixed top-0 end-0 m-3`;
+            toast.style.zIndex = '9999';
+            toast.innerHTML = `
+                <div class="d-flex align-items-center">
+                    <i class="bi bi-${type === 'success' ? 'check-circle' : 'exclamation-triangle'} me-2"></i>
+                    ${message}
+                </div>
+            `;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.remove();
+            }, 5000);
+        }
+    </script>
+</body>
+</html> 
